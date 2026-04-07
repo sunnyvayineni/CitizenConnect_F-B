@@ -21,11 +21,18 @@ public class CorsConfig {
     CorsFilter corsFilter() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true);
-    List<String> origins = Arrays.stream(allowedOrigins.split(","))
-        .map(String::trim)
-        .filter(s -> !s.isBlank())
-        .collect(Collectors.toList());
-    config.setAllowedOrigins(origins);
+
+        List<String> originPatterns = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.toList());
+
+        if (originPatterns.isEmpty()) {
+            originPatterns = List.of("http://localhost:*", "http://127.0.0.1:*");
+        }
+
+        // Use patterns so local dev ports (Vite fallback/random ports) continue to work.
+        config.setAllowedOriginPatterns(originPatterns);
         config.setAllowedHeaders(List.of("*"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 

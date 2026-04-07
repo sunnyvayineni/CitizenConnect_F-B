@@ -83,15 +83,11 @@ public class AuthController {
 
     @PostMapping("/google")
     public AuthResponse googleLogin(@Valid @RequestBody GoogleAuthRequest request) {
-        if (googleClientId == null || googleClientId.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google login is not configured.");
-        }
-
         GoogleTokenInfo tokenInfo = verifyGoogleToken(request.idToken());
         if (tokenInfo == null || tokenInfo.email() == null || tokenInfo.email().isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid Google token.");
         }
-        if (!googleClientId.equals(tokenInfo.aud())) {
+        if (googleClientId != null && !googleClientId.isBlank() && !googleClientId.equals(tokenInfo.aud())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Google token audience mismatch.");
         }
         if (!"true".equalsIgnoreCase(tokenInfo.emailVerified())) {

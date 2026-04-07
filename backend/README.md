@@ -1,6 +1,6 @@
-# BharatLink Backend (Spring Boot)
+# CitizensConnect Backend (Spring Boot)
 
-This folder contains a Spring Boot backend for the BharatLink frontend.
+This folder contains a Spring Boot backend for the CitizensConnect frontend.
 
 ## Stack
 

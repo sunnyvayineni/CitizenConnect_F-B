@@ -14,8 +14,8 @@
     <groupId>com.citizenconnect</groupId>
     <artifactId>backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>bharatlink-backend</name>
-    <description>Spring Boot backend for BharatLink</description>
+    <name>citizensconnect-backend</name>
+    <description>Spring Boot backend for CitizensConnect</description>
 
     <properties>
         <java.version>21</java.version>

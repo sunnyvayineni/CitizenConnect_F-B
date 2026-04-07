@@ -4,6 +4,7 @@ set -u
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
+FRONTEND_DIR="$ROOT_DIR/frontend"
 
 if ! command -v npm >/dev/null 2>&1; then
   echo "Error: npm is not installed or not in PATH."
@@ -39,7 +40,7 @@ BACKEND_PID=$!
 
 echo "Starting frontend on http://localhost:5173 ..."
 (
-  cd "$ROOT_DIR" || exit 1
+  cd "$FRONTEND_DIR" || exit 1
   npm run dev
 ) &
 FRONTEND_PID=$!

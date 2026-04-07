@@ -1,4 +1,4 @@
-# BharatLink Dashboard Smoke Test Checklist
+# CitizensConnect Dashboard Smoke Test Checklist
 
 ## Pre-check
 - Start backend and frontend services.
