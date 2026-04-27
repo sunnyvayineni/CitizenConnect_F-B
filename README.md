@@ -51,6 +51,23 @@ We built CitizensConnect with the Indian citizen in mind:
 
   ## Local Development
 
+  ### One-Command Startup (recommended)
+
+  From the repository root:
+
+  ```bash
+  # Windows (PowerShell)
+  ./start.ps1
+
+  # macOS/Linux
+  ./start.sh
+  ```
+
+  Startup scripts now support backend fallback:
+
+  - If `mvn` exists, backend runs with `mvn spring-boot:run`.
+  - If `mvn` is missing but Java and a built JAR exist, backend runs from `backend/target/backend-0.0.1-SNAPSHOT.jar`.
+
   ### Frontend
 
   ```bash

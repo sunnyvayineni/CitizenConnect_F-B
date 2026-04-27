@@ -2,6 +2,7 @@ package com.citizenconnect.backend.controller;
 
 import com.citizenconnect.backend.dto.issue.AddIssueResponseRequest;
 import com.citizenconnect.backend.dto.issue.CreateIssueRequest;
+import com.citizenconnect.backend.dto.issue.IssueMapPoint;
 import com.citizenconnect.backend.dto.issue.UpdateIssueStatusRequest;
 import com.citizenconnect.backend.entity.AppUser;
 import com.citizenconnect.backend.entity.Issue;
@@ -31,6 +32,23 @@ public class IssueController {
         return issueRepository.findAllByOrderByCreatedAtDesc();
     }
 
+    @GetMapping("/map")
+    public List<IssueMapPoint> getIssuesForMap() {
+        return issueRepository.findAllByOrderByCreatedAtDesc().stream()
+                .filter(issue -> issue.getLatitude() != null && issue.getLongitude() != null)
+                .map(issue -> new IssueMapPoint(
+                        issue.getId(),
+                        issue.getTitle(),
+                        issue.getCategory(),
+                        issue.getLocation(),
+                        issue.getLatitude(),
+                        issue.getLongitude(),
+                        issue.getStatus(),
+                        issue.getUpvotes()
+                ))
+                .toList();
+    }
+
     @GetMapping("/mine")
     public List<Issue> getMyIssues(@RequestParam String email) {
         return issueRepository.findByReporterEmailIgnoreCaseOrderByCreatedAtDesc(email);
@@ -46,6 +64,8 @@ public class IssueController {
                 .description(request.description())
                 .category(request.category())
                 .location(request.location())
+                .latitude(request.latitude())
+                .longitude(request.longitude())
                 .status(IssueStatus.PENDING)
                 .upvotes(0)
                 .reporter(reporter)

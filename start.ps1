@@ -3,27 +3,65 @@ $ErrorActionPreference = 'Stop'
 $rootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendDir = Join-Path $rootDir 'backend'
 $frontendDir = Join-Path $rootDir 'frontend'
+$backendJar = Join-Path $backendDir 'target\backend-0.0.1-SNAPSHOT.jar'
 
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
   Write-Error 'npm is not installed or not in PATH.'
 }
 
-if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) {
-  Write-Error 'Maven (mvn) is not installed or not in PATH.'
+# Resolve Java executable path when Java is not available in PATH.
+function Resolve-JavaExe {
+  $javaCmd = Get-Command java -ErrorAction SilentlyContinue
+  if ($javaCmd) {
+    return $javaCmd.Source
+  }
+
+  if ($env:JAVA_HOME) {
+    $javaFromHome = Join-Path $env:JAVA_HOME 'bin\java.exe'
+    if (Test-Path $javaFromHome) {
+      return $javaFromHome
+    }
+  }
+
+  $jdkBins = Get-ChildItem -Path (Join-Path $HOME '.jdk') -Filter 'java.exe' -Recurse -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending
+
+  if ($jdkBins -and $jdkBins.Count -gt 0) {
+    return $jdkBins[0].FullName
+  }
+
+  return $null
 }
 
 Write-Host 'Starting backend on http://localhost:8080 ...'
-$backendJob = Start-Job -ScriptBlock {
-  param($dir)
-  Set-Location $dir
-  mvn spring-boot:run
-} -ArgumentList $backendDir
+$mvnCmd = Get-Command mvn -ErrorAction SilentlyContinue
+if ($mvnCmd) {
+  $backendJob = Start-Job -ScriptBlock {
+    param($dir)
+    Set-Location $dir
+    mvn spring-boot:run
+  } -ArgumentList $backendDir
+} else {
+  $javaExe = Resolve-JavaExe
+  if (-not $javaExe) {
+    Write-Error 'Neither Maven (mvn) nor Java was found. Install Maven or Java 21 and retry.'
+  }
 
-Write-Host 'Starting frontend on http://localhost:5173 ...'
+  if (-not (Test-Path $backendJar)) {
+    Write-Error "Maven is missing and backend JAR not found at: $backendJar. Build once with Maven on a machine that has it."
+  }
+
+  Write-Host 'Maven not found. Falling back to prebuilt backend JAR.'
+  $backendJob = Start-Job -ScriptBlock {
+    param($javaPath, $jarPath)
+    & $javaPath -jar $jarPath
+  } -ArgumentList $javaExe, $backendJar
+}
+
+Write-Host 'Starting frontend (Vite will print assigned local URL) ...'
 $frontendJob = Start-Job -ScriptBlock {
   param($dir)
-  Set-Location $dir
-  npm run dev
+  npm --prefix $dir run dev
 } -ArgumentList $frontendDir
 
 Write-Host ''
@@ -34,15 +72,7 @@ Write-Host 'Press Ctrl+C to stop both.'
 Write-Host ''
 
 try {
-  while ($true) {
-    Start-Sleep -Seconds 2
-    $f = Get-Job -Id $frontendJob.Id
-    $b = Get-Job -Id $backendJob.Id
-
-    if ($f.State -in @('Failed', 'Completed', 'Stopped') -or $b.State -in @('Failed', 'Completed', 'Stopped')) {
-      break
-    }
-  }
+  Wait-Job -Any -Id @($frontendJob.Id, $backendJob.Id) | Out-Null
 } finally {
   Write-Host ''
   Write-Host 'Stopping services...'
