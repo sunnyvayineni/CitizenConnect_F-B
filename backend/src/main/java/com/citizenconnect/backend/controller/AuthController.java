@@ -1,10 +1,19 @@
 package com.citizenconnect.backend.controller;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,16 +41,24 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthController {
 
+    private static final Duration SESSION_LENGTH = Duration.ofHours(12);
+
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtEncoder jwtEncoder;
 
     @Value("${app.google.client-id:}")
     private String googleClientId;
 
-    @Value("${app.admin.email:ashokvibes@gmail.com}")
+    @Value("${app.admin.email}")
     private String adminEmail;
 
     @PostMapping("/register")
     public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
+        // Anyone can type an address here, so the admin account must prove its own
+        if (isAdminEmail(request.email())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This address cannot be registered here.");
+        }
         userRepository.findByEmailIgnoreCase(request.email()).ifPresent(existing -> {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered.");
         });
@@ -49,8 +66,8 @@ public class AuthController {
         AppUser user = userRepository.save(AppUser.builder()
                 .name(request.name())
                 .email(request.email())
-                .password(request.password())
-                .role(resolveRoleByEmail(request.email()))
+                .password(passwordEncoder.encode(request.password()))
+                .role(Role.CITIZEN)
                 .status(UserStatus.ACTIVE)
                 .onboardingCompleted(false)
                 .createdAt(LocalDateTime.now())
@@ -64,7 +81,7 @@ public class AuthController {
         AppUser user = userRepository.findByEmailIgnoreCase(request.email())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials."));
 
-        if (!user.getPassword().equals(request.password())) {
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials.");
         }
 
@@ -72,22 +89,19 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is suspended.");
         }
 
-        if (isAdminEmail(user.getEmail()) && user.getRole() != Role.ADMIN) {
-            userRepository.updateRoleByEmail(user.getEmail(), Role.ADMIN.name());
-            user = userRepository.findById(user.getId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
-        }
-
         return toAuthResponse(user);
     }
 
     @PostMapping("/google")
     public AuthResponse googleLogin(@Valid @RequestBody GoogleAuthRequest request) {
+        if (googleClientId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google sign-in is not set up.");
+        }
         GoogleTokenInfo tokenInfo = verifyGoogleToken(request.idToken());
         if (tokenInfo == null || tokenInfo.email() == null || tokenInfo.email().isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid Google token.");
         }
-        if (googleClientId != null && !googleClientId.isBlank() && !googleClientId.equals(tokenInfo.aud())) {
+        if (!googleClientId.equals(tokenInfo.aud())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Google token audience mismatch.");
         }
         if (!"true".equalsIgnoreCase(tokenInfo.emailVerified())) {
@@ -100,15 +114,15 @@ public class AuthController {
                         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is suspended.");
                     }
                     if (isAdminEmail(existing.getEmail()) && existing.getRole() != Role.ADMIN) {
-                        userRepository.updateRoleByEmail(existing.getEmail(), Role.ADMIN.name());
-                        return userRepository.findById(existing.getId()).orElse(existing);
+                        existing.setRole(Role.ADMIN);
+                        return userRepository.save(existing);
                     }
                     return existing;
                 })
                 .orElseGet(() -> userRepository.save(AppUser.builder()
                         .name(resolveName(tokenInfo))
                         .email(tokenInfo.email())
-                        .password("GOOGLE_AUTH_" + UUID.randomUUID())
+                        .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                         .role(resolveRoleByEmail(tokenInfo.email()))
                         .status(UserStatus.ACTIVE)
                         .onboardingCompleted(false)
@@ -119,22 +133,8 @@ public class AuthController {
     }
 
     @PostMapping("/onboarding")
-    public AuthResponse completeOnboarding(@Valid @RequestBody CompleteOnboardingRequest request) {
-        AppUser user = userRepository.findByEmailIgnoreCase(request.email())
-            .orElseGet(() -> userRepository.save(AppUser.builder()
-                .name(request.name().trim())
-                .email(request.email().trim())
-                .password("ONBOARDING_AUTH_" + UUID.randomUUID())
-                .role(resolveRoleByEmail(request.email()))
-                .status(UserStatus.ACTIVE)
-                .onboardingCompleted(false)
-                .createdAt(LocalDateTime.now())
-                .build()));
-
-        if (user.getStatus() == UserStatus.SUSPENDED) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is suspended.");
-        }
-
+    public AuthResponse completeOnboarding(@AuthenticationPrincipal AppUser user,
+                                           @Valid @RequestBody CompleteOnboardingRequest request) {
         user.setName(request.name().trim());
         user.setPhoneNumber(request.phoneNumber().trim());
         user.setOnboardingCompleted(true);
@@ -172,8 +172,20 @@ public class AuthController {
                 user.getPhoneNumber(),
                 fromRole(user.getRole()),
                 user.getStatus().name().toLowerCase(),
-                user.isOnboardingCompleted()
+                user.isOnboardingCompleted(),
+                newToken(user)
         );
+    }
+
+    private String newToken(AppUser user) {
+        Instant now = Instant.now();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .subject(user.getEmail())
+                .issuedAt(now)
+                .expiresAt(now.plus(SESSION_LENGTH))
+                .build();
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
     private Role resolveRoleByEmail(String email) {

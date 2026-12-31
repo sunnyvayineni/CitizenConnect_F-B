@@ -8,7 +8,7 @@ This folder contains a Spring Boot backend for the CitizensConnect frontend.
 - Spring Web
 - Spring Data JPA
 - Spring Validation
-- Spring Security (open routes for now)
+- Spring Security: BCrypt passwords, signed login tokens (JWT), a role check on every request
 - H2 in-memory database
 
 ## Run
@@ -26,66 +26,36 @@ Server starts on `http://localhost:8080`.
 curl http://localhost:8080/api/health
 ```
 
-## Main Endpoints
+## Who may do what
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/issues`
-- `GET /api/issues/mine?email=...`
-- `POST /api/issues`
-- `PATCH /api/issues/{issueId}/status`
-- `POST /api/issues/{issueId}/upvote`
-- `POST /api/issues/{issueId}/responses`
-- `GET /api/announcements`
-- `POST /api/announcements`
-- `GET /api/feedback`
-- `POST /api/feedback`
-- `GET /api/admin/users`
-- `PATCH /api/admin/users/{userId}/status`
+Register, log in or sign in with Google to get a `token`, and send it as `Authorization: Bearer <token>`.
 
-## Example Requests
+| Endpoint | Who |
+| --- | --- |
+| `GET /api/health`, `POST /api/auth/register`, `/login`, `/google` | everyone |
+| `POST /api/auth/onboarding` | signed-in users |
+| `POST /api/issues`, `GET /api/issues/mine`, `/map`, `POST /api/issues/{id}/upvote` | signed-in users |
+| `GET /api/announcements`, `POST /api/feedback` | signed-in users |
+| `GET /api/issues`, `PATCH /api/issues/{id}/status`, `POST /api/issues/{id}/responses`, `GET /api/feedback` | politicians, moderators, admin |
+| `POST /api/announcements` | politicians, admin |
+| `/api/admin/**` | admin |
 
-### Register
+## Settings
 
-```bash
-curl -X POST http://localhost:8080/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Doe",
-    "email": "john@example.com",
-    "password": "password123",
-    "role": "citizen"
-  }'
-```
+| Variable | Meaning |
+| --- | --- |
+| `APP_ADMIN_EMAIL` | the admin's email address |
+| `APP_ADMIN_PASSWORD` | creates the admin account at the first start. Without it, the admin signs in with Google. |
+| `JWT_SECRET` | signs the tokens, at least 32 characters. Without it, everyone signs in again after a restart. |
+| `GOOGLE_CLIENT_ID` | the client ID for Google sign-in |
+| `APP_CORS_ALLOWED_ORIGINS` | addresses of the website, separated by commas |
 
-### Login
+## Test
 
 ```bash
-curl -X POST http://localhost:8080/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "john@example.com",
-    "password": "password123",
-    "role": "citizen"
-  }'
+mvn verify
 ```
 
-### Create Issue
+## Limits
 
-```bash
-curl -X POST http://localhost:8080/api/issues \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "Water leakage near bus stop",
-    "description": "Pipe has been leaking for 3 days.",
-    "category": "Water & Utilities",
-    "location": "Sector 8 Main Bus Stop",
-    "reporterEmail": "john@example.com"
-  }'
-```
-
-## Notes
-
-- Authentication is currently simple email/password checks without JWT.
-- Passwords are plain text in this first scaffold.
-- Move to PostgreSQL + JWT + BCrypt before production.
+The H2 database lives in memory, so all data is lost at a restart. For real use, add PostgreSQL.

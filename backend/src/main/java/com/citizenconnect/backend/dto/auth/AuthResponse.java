@@ -7,6 +7,7 @@ public record AuthResponse(
         String phoneNumber,
         String role,
         String status,
-        boolean onboardingCompleted
+        boolean onboardingCompleted,
+        String token
 ) {
 }

@@ -68,22 +68,14 @@ We built CitizensConnect with the Indian citizen in mind:
   - If `mvn` exists, backend runs with `mvn spring-boot:run`.
   - If `mvn` is missing but Java and a built JAR exist, backend runs from `backend/target/backend-0.0.1-SNAPSHOT.jar`.
 
-  ### Frontend
+  The website opens at http://localhost:30702. Its settings are in `frontend/.env` (copy `frontend/.env.example`). The server's settings, and who may do what, are described in [backend/README.md](backend/README.md).
+
+  ### Test
 
   ```bash
-  npm install
-  cp .env.example .env
-  npm run dev
+  mvn verify                                  # server
+  ./start.sh                                  # then, in a second terminal:
+  npm install --no-save playwright-core && node website-test.mjs
   ```
 
-  ### Backend (Spring Boot)
-
-  ```bash
-  cd backend
-  mvn spring-boot:run
-  ```
-
-  Backend base URL: `http://localhost:8080`
-  Backend health endpoint: `GET /api/health`
-
-
+  The browser test needs Google Chrome.

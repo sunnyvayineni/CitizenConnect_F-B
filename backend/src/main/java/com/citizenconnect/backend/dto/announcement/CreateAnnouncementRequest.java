@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 public record CreateAnnouncementRequest(
         @NotBlank String title,
         @NotBlank String content,
-        @NotBlank String category,
-        @NotBlank String authorName
+        @NotBlank String category
 ) {
 }

@@ -9,10 +9,10 @@ import com.citizenconnect.backend.entity.Issue;
 import com.citizenconnect.backend.entity.IssueResponse;
 import com.citizenconnect.backend.entity.IssueStatus;
 import com.citizenconnect.backend.repository.IssueRepository;
-import com.citizenconnect.backend.repository.UserRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,7 +25,6 @@ import java.util.List;
 public class IssueController {
 
     private final IssueRepository issueRepository;
-    private final UserRepository userRepository;
 
     @GetMapping
     public List<Issue> getAllIssues() {
@@ -50,15 +49,12 @@ public class IssueController {
     }
 
     @GetMapping("/mine")
-    public List<Issue> getMyIssues(@RequestParam String email) {
-        return issueRepository.findByReporterEmailIgnoreCaseOrderByCreatedAtDesc(email);
+    public List<Issue> getMyIssues(@AuthenticationPrincipal AppUser user) {
+        return issueRepository.findByReporterEmailIgnoreCaseOrderByCreatedAtDesc(user.getEmail());
     }
 
     @PostMapping
-    public Issue createIssue(@Valid @RequestBody CreateIssueRequest request) {
-        AppUser reporter = userRepository.findByEmailIgnoreCase(request.reporterEmail())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reporter not found."));
-
+    public Issue createIssue(@AuthenticationPrincipal AppUser user, @Valid @RequestBody CreateIssueRequest request) {
         Issue issue = Issue.builder()
                 .title(request.title())
                 .description(request.description())
@@ -68,7 +64,7 @@ public class IssueController {
                 .longitude(request.longitude())
                 .status(IssueStatus.PENDING)
                 .upvotes(0)
-                .reporter(reporter)
+                .reporter(user)
                 .createdAt(LocalDateTime.now())
                 .build();
 
@@ -95,14 +91,15 @@ public class IssueController {
     }
 
     @PostMapping("/{issueId}/responses")
-    public Issue addResponse(@PathVariable Long issueId,
+    public Issue addResponse(@AuthenticationPrincipal AppUser user,
+                             @PathVariable Long issueId,
                              @Valid @RequestBody AddIssueResponseRequest request) {
         Issue issue = issueRepository.findById(issueId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Issue not found."));
 
         issue.getResponses().add(IssueResponse.builder()
                 .message(request.message())
-                .authorName(request.authorName())
+                .authorName(user.getName())
                 .createdAt(LocalDateTime.now())
                 .issue(issue)
                 .build());

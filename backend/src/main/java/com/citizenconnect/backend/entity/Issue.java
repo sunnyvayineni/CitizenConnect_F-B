@@ -1,5 +1,6 @@
 package com.citizenconnect.backend.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -47,6 +48,7 @@ public class Issue {
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "reporter_id")
+    @JsonIgnoreProperties({"phoneNumber", "role", "status", "onboardingCompleted", "createdAt"})
     private AppUser reporter;
 
     @Builder.Default
