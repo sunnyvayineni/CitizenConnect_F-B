@@ -1,10 +1,12 @@
 package com.citizenconnect.backend.controller;
 
 import com.citizenconnect.backend.dto.feedback.CreateFeedbackRequest;
+import com.citizenconnect.backend.entity.AppUser;
 import com.citizenconnect.backend.entity.Feedback;
 import com.citizenconnect.backend.repository.FeedbackRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -23,13 +25,13 @@ public class FeedbackController {
     }
 
     @PostMapping
-    public Feedback create(@Valid @RequestBody CreateFeedbackRequest request) {
+    public Feedback create(@AuthenticationPrincipal AppUser user, @Valid @RequestBody CreateFeedbackRequest request) {
         Feedback feedback = Feedback.builder()
                 .rating(request.rating())
                 .feedback(request.feedback())
                 .category(request.category())
-                .authorName(request.authorName())
-                .email(request.email())
+                .authorName(user.getName())
+                .email(user.getEmail())
                 .createdAt(LocalDateTime.now())
                 .build();
 

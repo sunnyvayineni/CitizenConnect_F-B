@@ -3,6 +3,7 @@ package com.citizenconnect.backend.controller;
 import com.citizenconnect.backend.dto.admin.UpdateUserRoleRequest;
 import com.citizenconnect.backend.dto.admin.UpdateUserStatusRequest;
 import com.citizenconnect.backend.entity.AppUser;
+import com.citizenconnect.backend.entity.Role;
 import com.citizenconnect.backend.entity.UserStatus;
 import com.citizenconnect.backend.repository.UserRepository;
 import jakarta.validation.Valid;
@@ -21,21 +22,17 @@ public class AdminController {
 
     private final UserRepository userRepository;
 
-    @Value("${app.admin.email:ashokvibes@gmail.com}")
+    @Value("${app.admin.email}")
     private String adminEmail;
 
     @GetMapping("/users")
-    public List<AppUser> getUsers(@RequestParam String requesterEmail) {
-        assertAdmin(requesterEmail);
+    public List<AppUser> getUsers() {
         return userRepository.findAllOrderByCreatedAtDesc();
     }
 
     @PatchMapping("/users/{userId}/status")
     public AppUser updateUserStatus(@PathVariable Long userId,
-                                    @RequestParam String requesterEmail,
                                     @Valid @RequestBody UpdateUserStatusRequest request) {
-        assertAdmin(requesterEmail);
-
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
 
@@ -43,21 +40,13 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot change admin status.");
         }
 
-        int changed = userRepository.updateUserStatusById(userId, toUserStatus(request.status()).name());
-        if (changed == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found.");
-        }
-
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
+        user.setStatus(toUserStatus(request.status()));
+        return userRepository.save(user);
     }
 
     @PatchMapping("/users/{userId}/role")
     public AppUser updateUserRole(@PathVariable Long userId,
-                                  @RequestParam String requesterEmail,
                                   @Valid @RequestBody UpdateUserRoleRequest request) {
-        assertAdmin(requesterEmail);
-
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
 
@@ -65,13 +54,8 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot change admin role.");
         }
 
-        int changed = userRepository.updateUserRoleById(userId, toRoleValue(request.role()));
-        if (changed == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found.");
-        }
-
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
+        user.setRole(toRole(request.role()));
+        return userRepository.save(user);
     }
 
     private UserStatus toUserStatus(String status) {
@@ -82,19 +66,13 @@ public class AdminController {
         };
     }
 
-    private String toRoleValue(String role) {
+    private Role toRole(String role) {
         return switch (role.toLowerCase()) {
-            case "citizen" -> "CITIZEN";
-            case "politician" -> "POLITICIAN";
-            case "moderator" -> "MODERATOR";
+            case "citizen" -> Role.CITIZEN;
+            case "politician" -> Role.POLITICIAN;
+            case "moderator" -> Role.MODERATOR;
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid role.");
         };
-    }
-
-    private void assertAdmin(String requesterEmail) {
-        if (!isAdminEmail(requesterEmail)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only admin can access this endpoint.");
-        }
     }
 
     private boolean isAdminEmail(String email) {

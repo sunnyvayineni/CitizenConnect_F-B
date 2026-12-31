@@ -1,10 +1,12 @@
 package com.citizenconnect.backend.controller;
 
 import com.citizenconnect.backend.dto.announcement.CreateAnnouncementRequest;
+import com.citizenconnect.backend.entity.AppUser;
 import com.citizenconnect.backend.entity.Announcement;
 import com.citizenconnect.backend.repository.AnnouncementRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -23,12 +25,12 @@ public class AnnouncementController {
     }
 
     @PostMapping
-    public Announcement create(@Valid @RequestBody CreateAnnouncementRequest request) {
+    public Announcement create(@AuthenticationPrincipal AppUser user, @Valid @RequestBody CreateAnnouncementRequest request) {
         Announcement announcement = Announcement.builder()
                 .title(request.title())
                 .content(request.content())
                 .category(request.category())
-                .authorName(request.authorName())
+                .authorName(user.getName())
                 .createdAt(LocalDateTime.now())
                 .build();
 

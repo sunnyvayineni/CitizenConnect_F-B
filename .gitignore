@@ -25,3 +25,9 @@ pnpm-debug.log*
 *.tsbuildinfo
 
 backend/target/
+
+# Eclipse and Vite caches
+.project
+.settings/
+.vite/
+website-test.png

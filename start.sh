@@ -25,6 +25,8 @@ cleanup() {
   fi
 }
 
+[[ -d "$FRONTEND_DIR/node_modules" ]] || npm --prefix "$FRONTEND_DIR" ci || exit 1
+
 trap cleanup INT TERM EXIT
 
 echo "Starting backend on http://localhost:8080 ..."
@@ -63,4 +65,4 @@ echo "Backend PID:  $BACKEND_PID"
 echo "Press Ctrl+C to stop both."
 echo
 
-wait -n "$FRONTEND_PID" "$BACKEND_PID"
+wait "$FRONTEND_PID"
