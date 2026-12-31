@@ -9,6 +9,11 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
   Write-Error 'npm is not installed or not in PATH.'
 }
 
+if (-not (Test-Path (Join-Path $frontendDir 'node_modules'))) {
+  npm --prefix $frontendDir ci
+  if ($LASTEXITCODE -ne 0) { exit 1 }
+}
+
 # Resolve Java executable path when Java is not available in PATH.
 function Resolve-JavaExe {
   $javaCmd = Get-Command java -ErrorAction SilentlyContinue
